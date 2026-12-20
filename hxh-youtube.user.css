@@ -1,0 +1,767 @@
+/* ==UserStyle==
+@name           hxh for YouTube
+@namespace      hxh-youtube
+@version        0.2.5
+@description    Calm, minimal glass for YouTube: hairline borders, pill chips and search, soft tiles. Dark and light.
+@author         hxntxihero
+==/UserStyle== */
+
+@-moz-document domain("youtube.com") {
+
+/* ==== SETTINGS ====
+   Change a value and save; with Live reload on, YouTube updates by itself.
+   Each line: what it does, its values, (default). */
+:root {
+    /* colour */
+    --hxh-accent: #ececf1;           /* selected chips/tabs, progress, focus rings, the mark on selected rows. Any colour (#ececf1, near-white) */
+    --hxh-accent-ink: #141416;       /* colour drawn on top of the accent; keep it readable on the accent (#141416) */
+    --hxh-accent-light: #1c1c21;     /* accent in YouTube's light mode; near-white would vanish there (#1c1c21) */
+    --hxh-accent-ink-light: #f5f5f7; /* colour on top of the light accent (#f5f5f7) */
+
+    /* backdrop */
+    --hxh-backdrop-alpha: 1;         /* page base. 1 = solid #1f1f1f, looks complete on its own; 0 = see-through, Zen's window shows behind
+                                        (use with Zen Internet's transparency features only); in-between = partly see-through (1) */
+
+    /* content card */
+    --hxh-card-radius: 16px;         /* corners of the #2b2b2b content card. 0px = square (16px) */
+    --hxh-card-gap: 6px;             /* base showing left and right of the floating card on Home, 0-8px; above 8px the tile hover card
+                                        no longer fits inside it (6px) */
+
+    /* channel pages */
+    --hxh-video-min-width: 460px;    /* channel video grid: a new column is added each time this much more room is free;
+                                        never fewer than 3 per row. smaller = more, smaller videos (460px) */
+    --hxh-banner-height: clamp(220px, 17vw, 320px); /* banner height; grows with the window between the two limits.
+                                        a fixed value like 260px works too (clamp(220px, 17vw, 320px)) */
+    --hxh-banner-parallax: .3;       /* banner photo drifts down this fraction of your scroll as you scroll past it, 0-.5. 0 = off (.3) */
+    --hxh-avatar-size: 96px;        /* channel avatar in the compact header (YouTube's is 72px). The large header keeps its own 160px (96px) */
+
+    /* top bar */
+    --hxh-masthead-glass: .72;       /* top bar tint, 0-1. high = calm frosted strip, low = more of the page shows through, blurred (.72) */
+
+    /* menus */
+    --hxh-menu-glass: .78;           /* menus, notifications, account menu, search suggestions: how solid their #2b2b2b glass is, 0-1.
+                                        high = calm card, low = more of the blurred page shows (.78) */
+
+    /* watch page */
+    --hxh-ambient: 1.7;              /* ambient glow around the player: 0 = off, 1 = YouTube's own colours, higher = richer and brighter (1.7) */
+}
+
+/* ==== colour tokens (internal) ====
+   Bare r g b channels, used as rgb(var(--hxh-ink) / .06) so each place keeps its own strength.
+   Dark values here; light values come in step 6, once the light/dark attribute on <html> is probed. */
+:root {
+    --hxh-ink: 255 255 255;    /* hairlines, wells, hover wells, marks */
+    --hxh-shade: 0 0 0;        /* shadows */
+    --hxh-shade-k: 1;          /* shadow strength multiplier */
+    --hxh-sheen: 255 255 255;  /* soft top gradient + 1px top highlight on cards */
+    --hxh-sheen-k: 1;
+    --hxh-base: 31 31 31;      /* #1f1f1f page base */
+    --hxh-card: 43 43 43;      /* #2b2b2b cards */
+    --hxh-raised: 56 56 56;    /* #383838 tiles lifted off the card (hover card) */
+    --hxh-glass-border: rgb(255 255 255 / .11);
+    --hxh-blur: blur(20px) saturate(1.3);
+    --hxh-dpx: .8px;           /* one device pixel at 125% scaling; text shifts round to this */
+}
+
+/* areas are added one step at a time: 1 masthead + search, 2 chips + grid tiles, 3 guide, 4 menus, 5 watch page, 6 light mode */
+
+/* ==== page base ====
+   YouTube paints #0f0f0f on <html> and ytd-app; ours is #1f1f1f, or see-through with --hxh-backdrop-alpha: 0.
+   Dark only for now ([dark] on <html>, masthead.json); light mode gets its own tokens in step 6 */
+html[dark],
+html[dark] ytd-app { background-color: rgb(var(--hxh-base) / var(--hxh-backdrop-alpha)) !important; }
+
+/* content card: sidebar and top bar stay on the #1f1f1f base, the page sits on a #2b2b2b card (the Discord chat card).
+   ytd-browse fills exactly the area right of the sidebar and under the top bar and already clips (overflow hidden,
+   layout.json), so only its colour, corner and a hairline on the two inner edges change. See-through mode keeps it partly see-through */
+html[dark] ytd-browse {
+    background-color: rgb(var(--hxh-card) / calc(.35 + .65 * var(--hxh-backdrop-alpha))) !important;
+    border-top-left-radius: var(--hxh-card-radius);
+}
+/* Home: a floating card (Discord's chat area). It is drawn on ytd-browse::before, so nothing in the grid moves or resizes:
+   it starts under the chip bar (top bar 56px + 8px), keeps --hxh-card-gap to the sides and runs to the page end.
+   No z-index on purpose: the grid column (position relative, later in the tree) paints above it, and no stacking context
+   is made on ytd-browse, which would trap the fixed chip bar under the top bar glass */
+html[dark] ytd-browse[page-subtype="home"] { background-color: transparent !important; border-radius: 0; }
+html[dark] ytd-browse[page-subtype="home"]::before {
+    content: "";
+    position: absolute;
+    inset: 64px var(--hxh-card-gap) 0;
+    border-radius: var(--hxh-card-radius) var(--hxh-card-radius) 0 0;
+    background: rgb(var(--hxh-card) / calc(.35 + .65 * var(--hxh-backdrop-alpha)));
+    box-shadow: inset 0 1px 0 rgb(var(--hxh-sheen) / calc(.05 * var(--hxh-sheen-k))), 0 8px 24px rgb(var(--hxh-shade) / calc(.25 * var(--hxh-shade-k)));
+    pointer-events: none;
+}
+
+/* ==== 1. masthead + search ==== */
+/* top bar glass: YouTube's own #frosted-glass (fixed, behind the masthead, also spans the chip bar on Home).
+   Blurring here is cheap: one fixed strip. One hairline under it instead of a hard edge */
+ytd-app #frosted-glass {
+    background-color: rgb(var(--hxh-base) / var(--hxh-masthead-glass)) !important;
+    backdrop-filter: var(--hxh-blur) !important;
+    box-shadow: none !important;
+}
+
+/* search = one glass pill: the input box and the search button share one tint and one hairline,
+   a fainter hairline between them. Only colours change; YouTube's sizes and its 40px radii stay */
+yt-searchbox .ytSearchboxComponentInputBox,
+yt-searchbox .ytSearchboxComponentSearchButton {
+    background-color: rgb(var(--hxh-ink) / .08) !important;
+    border-color: rgb(var(--hxh-ink) / .14) !important;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+yt-searchbox .ytSearchboxComponentSearchButton { border-left-color: rgb(var(--hxh-ink) / .08) !important; }
+yt-searchbox .ytSearchboxComponentSearchButton:hover { background-color: rgb(var(--hxh-ink) / .15) !important; transition-duration: 0s; }
+yt-searchbox .ytSearchboxComponentSearchButton:active { background-color: rgb(var(--hxh-ink) / .14) !important; }
+/* focused: the whole pill gets a soft accent edge (YouTube's is a blue line on the input half only) */
+yt-searchbox:focus-within :is(.ytSearchboxComponentInputBox, .ytSearchboxComponentSearchButton) {
+    background-color: rgb(var(--hxh-ink) / .1) !important;
+    border-color: color-mix(in srgb, var(--hxh-accent) 70%, transparent) !important;
+}
+
+/* suggestions: glass popup. It sits in the masthead, which has no opacity/filter, so its blur sees the page */
+yt-searchbox .ytSearchboxComponentSuggestionsContainer {
+    background-color: rgb(var(--hxh-card) / var(--hxh-menu-glass)) !important;
+    background-image: linear-gradient(180deg, rgb(var(--hxh-sheen) / calc(.06 * var(--hxh-sheen-k))), transparent 48px) !important;
+    backdrop-filter: var(--hxh-blur) !important;
+    border-radius: 16px !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .14), inset 0 1px 0 rgb(var(--hxh-sheen) / calc(.1 * var(--hxh-sheen-k))),
+                0 16px 40px -4px rgb(var(--hxh-shade) / calc(.6 * var(--hxh-shade-k))) !important;
+}
+/* rows: soft glass well, instant in, fades out */
+yt-searchbox .ytSuggestionComponentSuggestion { border-radius: 10px !important; transition: background-color .15s ease; }
+yt-searchbox .ytSuggestionComponentSuggestion:hover { background-color: rgb(var(--hxh-ink) / .11) !important; transition-duration: 0s; }
+
+/* round glass icon buttons: voice search, bell; Create = glass pill. YouTube's own hover fill stays on top */
+ytd-masthead #voice-search-button,
+ytd-masthead ytd-notification-topbar-button-renderer > yt-icon-button#icon,
+ytd-masthead #buttons > ytd-button-renderer button.ytSpecButtonShapeNextTonal {
+    background-color: rgb(var(--hxh-ink) / .1) !important;
+    box-shadow: inset 0 0 0 1px var(--hxh-glass-border);
+}
+ytd-masthead ytd-notification-topbar-button-renderer > yt-icon-button#icon { border-radius: 50%; }
+ytd-masthead yt-light-shape { display: none !important; } /* YouTube's rim-light gloss on tonal buttons; one hairline is enough */
+ytd-masthead :is(#voice-search-button, ytd-notification-topbar-button-renderer > yt-icon-button#icon, #buttons > ytd-button-renderer button.ytSpecButtonShapeNextTonal) {
+    transition: background-color .15s ease;
+}
+/* hover: brighter glass, instant in, fades out (YouTube's own hover on Create was hidden under our fill) */
+ytd-masthead :is(#voice-search-button, ytd-notification-topbar-button-renderer > yt-icon-button#icon, #buttons > ytd-button-renderer button.ytSpecButtonShapeNextTonal):hover {
+    background-color: rgb(var(--hxh-ink) / .18) !important;
+    transition-duration: 0s;
+}
+/* avatar: a hairline ring; on hover the ring brightens (YouTube gives it no hover at all) */
+ytd-masthead #avatar-btn yt-img-shadow { box-shadow: 0 0 0 1px var(--hxh-glass-border); transition: box-shadow .15s ease; }
+ytd-masthead #avatar-btn:hover yt-img-shadow { box-shadow: 0 0 0 2px rgb(var(--hxh-ink) / .4); transition-duration: 0s; }
+
+/* keyboard focus: an accent ring on every masthead control */
+ytd-masthead :is(button, a):focus-visible { outline: 2px solid var(--hxh-accent) !important; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+    yt-searchbox :is(.ytSearchboxComponentInputBox, .ytSearchboxComponentSearchButton, .ytSuggestionComponentSuggestion),
+    ytd-masthead :is(#voice-search-button, ytd-notification-topbar-button-renderer > yt-icon-button#icon, #buttons > ytd-button-renderer button.ytSpecButtonShapeNextTonal, #avatar-btn yt-img-shadow) { transition: none !important; }
+}
+
+/* ==== 2. filter chips + home grid tiles ==== */
+/* chips = pills. Resting: faint glass + one hairline; hover: brighter, instant in, fades out; selected: the accent.
+   Only colours and corner radius change, the chip bar measures chip widths itself (chips.json) */
+:is(yt-chip-cloud-chip-renderer, chip-view-model) .ytChipShapeChip {
+    border-radius: 999px !important;
+    transition: background-color .15s ease;
+}
+:is(yt-chip-cloud-chip-renderer, chip-view-model) .ytChipShapeChip.ytChipShapeInactive {
+    background-color: rgb(var(--hxh-ink) / .08) !important;
+    box-shadow: inset 0 0 0 1px var(--hxh-glass-border);
+}
+:is(yt-chip-cloud-chip-renderer, chip-view-model) .ytChipShapeChip.ytChipShapeInactive:hover { background-color: rgb(var(--hxh-ink) / .17) !important; transition-duration: 0s; }
+:is(yt-chip-cloud-chip-renderer, chip-view-model) .ytChipShapeChip.ytChipShapeActive {
+    background-color: var(--hxh-accent) !important;
+    color: var(--hxh-accent-ink) !important;
+    box-shadow: 0 2px 10px rgb(var(--hxh-shade) / calc(.3 * var(--hxh-shade-k)));
+}
+:is(yt-chip-cloud-chip-renderer, chip-view-model) yt-touch-feedback-shape,
+:is(yt-chip-cloud-chip-renderer, chip-view-model) yt-touch-feedback-shape > div { border-radius: 999px !important; } /* YouTube's press flash follows the pill */
+:is(yt-chip-cloud-chip-renderer, chip-view-model) .ytChipShapeButtonReset:focus-visible { outline: none; }
+:is(yt-chip-cloud-chip-renderer, chip-view-model) .ytChipShapeButtonReset:focus-visible .ytChipShapeChip { outline: 2px solid var(--hxh-accent); outline-offset: 2px; }
+
+/* tiles: the "Active Now" card. YouTube already has a hover layer behind each tile (.ytSpecTouchFeedbackShapeHoverEffect,
+   12px larger than the tile on every side). It is driven by YouTube's script, so it stays on while the inline preview plays,
+   even though :hover moves to the preview (it lives in ytd-app #video-preview, outside the tile: preview.json).
+   We restyle that layer: one tinted surface, one hairline, a top highlight, a soft shadow, sitting a hair higher than
+   the tile so it reads as a lift. Its fade stays YouTube's; its grow-in (scale .9 to 1) is replaced, the tile itself never moves.
+   No blur here: the grid is endless and the preview is a playing video */
+/* large tiles (channel grids) get an inline margin -12px on the layer's parent, which added to ours (20px out, into the
+   next tile and the chips); without it every grid gets the same 8px frame */
+ytd-rich-item-renderer .ytLockupViewModelHost > yt-touch-feedback-shape { margin: 0 !important; }
+ytd-rich-item-renderer .ytLockupViewModelHost > yt-touch-feedback-shape > .ytSpecTouchFeedbackShapeHoverEffect {
+    background: linear-gradient(180deg, rgb(var(--hxh-sheen) / calc(.04 * var(--hxh-sheen-k))), transparent 50%), rgb(var(--hxh-raised)) !important;
+    margin: -8px !important;        /* YouTube's -12px would poke out of the floating card's side gap */
+    border-radius: 20px !important; /* 12px thumbnail radius + 8px gap = concentric corners */
+    box-shadow: inset 0 0 0 1px var(--hxh-glass-border),
+                inset 0 1px 0 rgb(var(--hxh-sheen) / calc(.05 * var(--hxh-sheen-k))),
+                0 12px 32px -6px rgb(var(--hxh-shade) / calc(.6 * var(--hxh-shade-k))) !important;
+    transform: translateY(round(-2px, var(--hxh-dpx))) !important;
+    transition: opacity .2s ease !important;
+}
+/* keyboard focus on a tile: the ring goes round the thumbnail, not the link's extra 12px under it */
+ytd-rich-item-renderer a.ytLockupViewModelContentImage:focus-visible { outline: none; }
+ytd-rich-item-renderer a.ytLockupViewModelContentImage:focus-visible yt-thumbnail-view-model { outline: 2px solid var(--hxh-accent); outline-offset: 2px; }
+ytd-rich-item-renderer :is(.ytLockupMetadataViewModelTitle, button):focus-visible { outline: 2px solid var(--hxh-accent) !important; outline-offset: 2px; border-radius: 6px; }
+
+/* ==== 3. sidebar (guide) + mini guide ==== */
+/* rows: YouTube paints its hover on a#endpoint and its selected fill on the entry (guide.json). Hover becomes a glass well
+   on a#endpoint::before: instant in, fades out. Selected = a soft fill + a small accent mark on the left */
+ytd-guide-entry-renderer a#endpoint,
+ytd-mini-guide-entry-renderer { position: relative; isolation: isolate; }
+ytd-guide-entry-renderer a#endpoint::before,
+ytd-mini-guide-entry-renderer::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 10px;
+    background: rgb(var(--hxh-ink) / .1);
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .09);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .15s ease;
+}
+:is(ytd-guide-entry-renderer a#endpoint, ytd-mini-guide-entry-renderer):hover { background-color: transparent !important; }
+:is(ytd-guide-entry-renderer a#endpoint, ytd-mini-guide-entry-renderer):hover::before { opacity: 1; transition-duration: 0s; }
+
+ytd-guide-entry-renderer tp-yt-paper-item { color: rgb(var(--hxh-ink) / .68) !important; transition: color .15s ease; }
+ytd-guide-entry-renderer:is([active], :hover) tp-yt-paper-item { color: rgb(var(--hxh-ink) / .96) !important; transition-duration: 0s; }
+ytd-guide-entry-renderer :is(.title, yt-icon) { color: inherit !important; }
+
+ytd-guide-entry-renderer[active] { background-color: rgb(var(--hxh-ink) / .13) !important; }
+/* selected mark: a 4px pill on the sidebar's own edge (12px left of the row, inside the scroller), like Discord's */
+ytd-guide-entry-renderer[active]::after {
+    content: "";
+    position: absolute;
+    left: -12px;
+    top: 50%;
+    width: 4px;
+    height: 20px;
+    border-radius: 0 4px 4px 0;
+    background: var(--hxh-accent);
+    translate: 0 -50%;
+    pointer-events: none;
+}
+
+/* keyboard focus: an accent ring inside the row (the sidebar edge would clip one outside) */
+ytd-guide-entry-renderer tp-yt-paper-item:focus-visible { outline: 2px solid var(--hxh-accent) !important; outline-offset: -2px; border-radius: 10px; }
+ytd-mini-guide-entry-renderer a#endpoint:focus-visible { outline: 2px solid var(--hxh-accent) !important; outline-offset: -2px; border-radius: 10px; }
+
+/* section dividers become hairlines; the "new videos" dot takes the accent (static, it never pulses) */
+ytd-guide-section-renderer { border-color: transparent !important; }
+/* section titles become Discord category labels: small, caps, muted */
+ytd-guide-section-renderer #guide-section-title {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    color: rgb(var(--hxh-ink) / .5) !important;
+}
+/* thin, quiet scrollbars (page and sidebar) */
+html[dark] { scrollbar-color: rgb(var(--hxh-ink) / .2) transparent; }
+#guide-inner-content { scrollbar-width: thin; scrollbar-color: rgb(var(--hxh-ink) / .16) transparent; }
+ytd-guide-entry-renderer #newness-dot { background-color: var(--hxh-accent) !important; }
+
+/* ==== channel pages ==== (channel.json)
+   Banner, name, buttons and tabs sit on the base, like Discord's channel header; the videos below sit on the floating card.
+   The header's height changes per channel (banner or not, description length), so the card's top is anchored to the
+   grid column itself (anchor positioning; 64px fallback). ytd-browse has static children here, but they all live inside
+   positioned layers (the header is fixed z 1, the grid column relative), so the card on ::before stays behind them */
+html[dark] ytd-browse[page-subtype="channels"] { background-color: transparent !important; border-radius: 0; }
+html[dark] ytd-browse[page-subtype="channels"] > ytd-two-column-browse-results-renderer { anchor-name: --hxh-grid; }
+html[dark] ytd-browse[page-subtype="channels"]::before {
+    content: "";
+    position: absolute;
+    top: 64px;
+    top: calc(anchor(--hxh-grid top) + 8px);
+    right: var(--hxh-card-gap);
+    bottom: 0;
+    left: var(--hxh-card-gap);
+    border-radius: var(--hxh-card-radius) var(--hxh-card-radius) 0 0;
+    background: rgb(var(--hxh-card) / calc(.35 + .65 * var(--hxh-backdrop-alpha)));
+    box-shadow: inset 0 1px 0 rgb(var(--hxh-sheen) / calc(.05 * var(--hxh-sheen-k))), 0 8px 24px rgb(var(--hxh-shade) / calc(.25 * var(--hxh-shade-k)));
+    pointer-events: none;
+}
+/* one left edge, 40px in from the card, for avatar, buttons, the tab capsule, chips and videos (40px on the right too).
+   Left-aligned column for name/buttons, tabs and videos, filling the page (YouTube centres them in a narrow column
+   pinned with !important). The grid adds a column per --hxh-video-min-width of room (inline items-per-row is overridden;
+   YouTube's rich grid sizes each video from that number) */
+ytd-browse[page-subtype="channels"] > ytd-two-column-browse-results-renderer.grid {
+    width: calc(100% - 64px) !important;
+    max-width: none !important;
+    padding-top: 12px;               /* room between the card's top edge and the chips */
+    margin-left: 32px !important;    /* + the videos' own 8px = 40px, the column's one left edge */
+    margin-right: 32px !important;
+}
+/* every video gets the same 8px side margins. YouTube drops the left one on what its JS thinks is the first column,
+   which doesn't match our column count, so some rows started 8px further right */
+ytd-browse[page-subtype="channels"] ytd-rich-item-renderer { margin-left: 8px !important; margin-right: 8px !important; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer {
+    --ytd-rich-grid-items-per-row: max(3, round(down, (100vw - 300px) / var(--hxh-video-min-width), 1)) !important;
+}
+ytd-tabbed-page-header #page-header { padding-left: 40px !important; padding-right: 40px !important; }
+ytd-tabbed-page-header tp-yt-paper-tabs { margin-left: 40px !important; margin-right: 40px !important; }
+
+/* banner: taller (YouTube's is about 16% of its width), and the avatar, name, stats and buttons sit on its lower half,
+   which fades into the base, like a Discord profile. YouTube's header measures itself, so the tabs and videos follow.
+   Channels without a banner keep YouTube's layout. Dark only; light mode in step 6 */
+ytd-tabbed-page-header[has-inset-banner] #page-header-banner-sizer { padding-top: var(--hxh-banner-height) !important; }
+/* the banner runs edge to edge, with the same side gap as the floating card under it */
+ytd-tabbed-page-header[has-inset-banner] #page-header-banner {
+    padding-left: var(--hxh-card-gap) !important;
+    padding-right: var(--hxh-card-gap) !important;
+}
+ytd-tabbed-page-header[has-inset-banner] yt-image-banner-view-model { border-radius: var(--hxh-card-radius) !important; }
+/* the photo itself fades out too: otherwise its anti-aliased rounded corners show as a faint light rim around the fade */
+html[dark] ytd-tabbed-page-header[has-inset-banner] yt-image-banner-view-model { mask-image: linear-gradient(180deg, #000 55%, transparent 98%); }
+
+/* header buttons (Subscribe/Subscribed, Join, ...): glass pills like the top bar's buttons, frosted over the banner.
+   Subscribe (not yet subscribed, YouTube's white "filled" button) takes the accent */
+ytd-tabbed-page-header yt-flexible-actions-view-model button { text-shadow: none; transition: background-color .15s ease; }
+ytd-tabbed-page-header yt-flexible-actions-view-model button.ytSpecButtonShapeNextTonal {
+    background-color: rgb(var(--hxh-ink) / .1) !important;
+    box-shadow: inset 0 0 0 1px var(--hxh-glass-border), inset 0 1px 0 rgb(var(--hxh-sheen) / calc(.08 * var(--hxh-sheen-k)));
+    backdrop-filter: var(--hxh-blur);
+}
+ytd-tabbed-page-header yt-flexible-actions-view-model button.ytSpecButtonShapeNextTonal:hover {
+    background-color: rgb(var(--hxh-ink) / .18) !important;
+    transition-duration: 0s;
+}
+ytd-tabbed-page-header yt-flexible-actions-view-model button.ytSpecButtonShapeNextFilled {
+    background-color: var(--hxh-accent) !important;
+    color: var(--hxh-accent-ink) !important;
+    box-shadow: 0 4px 14px rgb(var(--hxh-shade) / calc(.35 * var(--hxh-shade-k)));
+}
+ytd-tabbed-page-header yt-flexible-actions-view-model button:focus-visible { outline: 2px solid var(--hxh-accent); outline-offset: 2px; }
+html[dark] ytd-tabbed-page-header[has-inset-banner] #page-header-banner-sizer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 16px;
+    background: linear-gradient(180deg, transparent, rgb(var(--hxh-base) / .9) 50%, rgb(var(--hxh-base)));
+    pointer-events: none;
+}
+html[dark] ytd-tabbed-page-header[has-inset-banner] #page-header {
+    margin-top: calc(var(--hxh-banner-height) * -.55);
+    text-shadow: 0 1px 8px rgb(var(--hxh-shade) / .5);
+}
+/* the avatar sits in from the banner's edge instead of on it */
+html[dark] ytd-tabbed-page-header[has-inset-banner] #page-header { padding-left: 40px !important; }
+
+/* hero type, Apple-style: a heavier, tighter name; @handle bright, the rest of the stats and the description quieter */
+ytd-tabbed-page-header .ytPageHeaderViewModelTitle h1 {
+    font-size: 34px !important;
+    font-weight: 700 !important;
+    letter-spacing: -.022em;
+    line-height: 1.15 !important;
+}
+ytd-tabbed-page-header .ytPageHeaderViewModelContentMetadata .ytContentMetadataViewModelMetadataText { color: rgb(var(--hxh-ink) / .62) !important; }
+ytd-tabbed-page-header .ytPageHeaderViewModelContentMetadata .ytContentMetadataViewModelMetadataRow > .ytContentMetadataViewModelMetadataText:first-child {
+    color: rgb(var(--hxh-ink) / .88) !important;
+    font-weight: 600;
+}
+ytd-tabbed-page-header .ytPageHeaderViewModelContentMetadata .ytContentMetadataViewModelLeadingIcon { opacity: .6; }
+ytd-tabbed-page-header .ytPageHeaderViewModelDescription .ytAttributedStringHost { color: rgb(var(--hxh-ink) / .55) !important; }
+/* avatar: a base-coloured ring cuts it out of the banner (Discord profile), a hairline and a soft shadow lift it */
+ytd-tabbed-page-header .ytPageHeaderViewModelHeadlineImage .ytSpecAvatarShapeHost {
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px rgb(var(--hxh-base)), 0 0 0 5px rgb(var(--hxh-ink) / .16), 0 10px 28px rgb(var(--hxh-shade) / calc(.55 * var(--hxh-shade-k)));
+}
+/* compact header (avatar class ...ExtraLarge, 72px): every box in the avatar's chain takes the new size; the text column follows */
+ytd-tabbed-page-header .ytPageHeaderViewModelHeadlineImage:has(.ytSpecAvatarShapeButtonExtraLarge),
+ytd-tabbed-page-header .ytPageHeaderViewModelHeadlineImage:has(.ytSpecAvatarShapeButtonExtraLarge) :is(.ytSpecAvatarShapeHost, [class*="ytSpecAvatarShapeAvatarSize"]) {
+    width: var(--hxh-avatar-size) !important;
+    height: var(--hxh-avatar-size) !important;
+}
+
+/* channel video tiles, Apple TV style: no grey card; the thumbnail itself grows 3% and casts a soft shadow.
+   The inline preview is placed by YouTube over the thumbnail after a delay, by which time the zoom has finished */
+ytd-browse[page-subtype="channels"] ytd-rich-item-renderer .ytLockupViewModelHost > yt-touch-feedback-shape > .ytSpecTouchFeedbackShapeHoverEffect { opacity: 0 !important; }
+ytd-browse[page-subtype="channels"] ytd-rich-item-renderer yt-thumbnail-view-model {
+    transition: transform .35s cubic-bezier(.3, .7, .2, 1), box-shadow .35s ease;
+}
+ytd-browse[page-subtype="channels"] ytd-rich-item-renderer:hover yt-thumbnail-view-model {
+    transform: scale(1.03);
+    box-shadow: 0 14px 34px -8px rgb(var(--hxh-shade) / calc(.7 * var(--hxh-shade-k)));
+}
+
+/* entrance on load: banner fades in, header and tabs rise a little, the first 12 videos follow one by one (40ms apart).
+   Fill is "backwards" so nothing stays transformed afterwards. YouTube reuses these elements when you switch
+   chips or channels without a reload, so it plays on a fresh page, not on every click. Off with reduced motion */
+@keyframes hxh-fade { from { opacity: 0; } }
+@keyframes hxh-rise { from { opacity: 0; transform: translateY(10px); } }
+ytd-tabbed-page-header[has-inset-banner] yt-image-banner-view-model { animation: hxh-fade .6s ease backwards; }
+ytd-tabbed-page-header #page-header { animation: hxh-rise .5s cubic-bezier(.2, .7, .2, 1) .05s backwards; }
+ytd-tabbed-page-header tp-yt-app-toolbar { animation: hxh-rise .5s cubic-bezier(.2, .7, .2, 1) .1s backwards; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer {
+    animation: hxh-rise .5s cubic-bezier(.2, .7, .2, 1) calc(.15s + var(--hxh-i, 0) * 40ms) backwards;
+}
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:nth-child(2) { --hxh-i: 1; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:nth-child(3) { --hxh-i: 2; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:nth-child(4) { --hxh-i: 3; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:nth-child(5) { --hxh-i: 4; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:nth-child(6) { --hxh-i: 5; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:nth-child(7) { --hxh-i: 6; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:nth-child(8) { --hxh-i: 7; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:nth-child(9) { --hxh-i: 8; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:nth-child(10) { --hxh-i: 9; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:nth-child(11) { --hxh-i: 10; }
+ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:nth-child(12) { --hxh-i: 11; }
+/* banner parallax: over the first 400px of scroll the photo moves down (and grows a little so no edge shows) while the
+   page moves up, so it scrolls away slower than the page. Scroll-driven, no script; Firefox has it since 159 (Oct 2026),
+   older engines just skip it. The gap it opens at the top is already under the top bar by then */
+@keyframes hxh-parallax { to { transform: translateY(calc(400px * var(--hxh-banner-parallax))) scale(calc(1 + var(--hxh-banner-parallax) / 3)); } }
+@supports (animation-timeline: scroll()) {
+    ytd-tabbed-page-header[has-inset-banner] yt-image-banner-view-model img {
+        animation: hxh-parallax 1ms linear both; /* Firefox needs a non-zero duration; the timeline must come after the shorthand */
+        animation-timeline: scroll(root);
+        animation-range: 0px 400px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    ytd-tabbed-page-header[has-inset-banner] yt-image-banner-view-model img,
+    ytd-tabbed-page-header[has-inset-banner] yt-image-banner-view-model,
+    ytd-tabbed-page-header #page-header,
+    ytd-tabbed-page-header tp-yt-app-toolbar,
+    ytd-browse[page-subtype="channels"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer { animation: none !important; }
+}
+
+/* tabs bar: YouTube paints it #0f0f0f once it sticks under the top bar; it becomes the same glass as the top bar.
+   The full-width line under it goes */
+ytd-tabbed-page-header tp-yt-app-toolbar {
+    background-color: rgb(var(--hxh-base) / var(--hxh-masthead-glass)) !important;
+    backdrop-filter: var(--hxh-blur);
+}
+ytd-tabbed-page-header #tabs-divider { opacity: 0; }
+
+/* tabs = one glass capsule with a sliding pill (Apple's segmented control). The pill is YouTube's own underline
+   (.tabGroupShapeSlider): its JS sets width + translateX to the selected tab, assuming each tab is followed by a 24px gap,
+   so the tabs keep YouTube's 24px margin (only padding is added) and the capsule's 4px inset is added to the pill's left.
+   Hover on other tabs = faint glass pill. The slide is transform only; the width snaps */
+ytd-tabbed-page-header yt-tab-group-shape { isolation: isolate; }
+ytd-tabbed-page-header yt-tab-group-shape::before {
+    content: "";
+    position: absolute;
+    inset: 4px 0;
+    z-index: -2;
+    border-radius: 999px;
+    background: rgb(var(--hxh-ink) / .05);
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .08);
+    pointer-events: none;
+}
+ytd-tabbed-page-header .tabGroupShapeTabs { padding: 0 4px; }
+ytd-tabbed-page-header yt-tab-shape {
+    padding: 0 12px !important;
+    isolation: isolate;
+    color: rgb(var(--hxh-ink) / .68);
+    transition: color .2s ease;
+}
+ytd-tabbed-page-header yt-tab-shape::before {
+    content: "";
+    position: absolute;
+    inset: 8px 0;
+    z-index: -1;
+    border-radius: 999px;
+    background: rgb(var(--hxh-ink) / .07);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .15s ease;
+}
+ytd-tabbed-page-header yt-tab-shape:not([aria-selected="true"]):hover::before { opacity: 1; transition-duration: 0s; }
+ytd-tabbed-page-header yt-tab-shape:is(:hover, [aria-selected="true"]) { color: rgb(var(--hxh-ink) / .96); }
+ytd-tabbed-page-header yt-tab-shape:hover { transition-duration: 0s; }
+ytd-tabbed-page-header .tabGroupShapeSlider {
+    top: 8px !important;
+    bottom: auto !important;
+    left: 4px !important;
+    height: 32px !important;
+    margin: 0 !important;
+    z-index: -1;
+    border-radius: 999px;
+    background: rgb(var(--hxh-ink) / .15) !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .1), inset 0 1px 0 rgb(var(--hxh-sheen) / calc(.08 * var(--hxh-sheen-k))),
+                0 2px 8px rgb(var(--hxh-shade) / calc(.3 * var(--hxh-shade-k)));
+    transition: transform .35s cubic-bezier(.3, .7, .2, 1) !important;
+}
+ytd-tabbed-page-header :is(.ytTabShapeTabBar, #selectionBar) { opacity: 0 !important; }
+ytd-tabbed-page-header yt-tab-shape:focus-visible { outline: 2px solid var(--hxh-accent); outline-offset: -6px; border-radius: 999px; }
+
+/* ==== 4. menus, popups, tooltips ==== */
+/* every dropdown lives in ytd-popup-container > tp-yt-iron-dropdown (menus.json): the ⋮ menu (yt-sheet-view-model),
+   notifications and the account menu (ytd-multi-page-menu-renderer), small menus (ytd-menu-popup-renderer).
+   YouTube already blurs them (8px) and no ancestor stops a blur, so they get the same glass as search suggestions */
+ytd-popup-container :is(yt-sheet-view-model, ytd-multi-page-menu-renderer, ytd-menu-popup-renderer) {
+    background-color: rgb(var(--hxh-card) / var(--hxh-menu-glass)) !important;
+    background-image: linear-gradient(180deg, rgb(var(--hxh-sheen) / calc(.06 * var(--hxh-sheen-k))), transparent 48px) !important;
+    backdrop-filter: var(--hxh-blur) !important;
+    border-radius: 16px !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .14), inset 0 1px 0 rgb(var(--hxh-sheen) / calc(.1 * var(--hxh-sheen-k))),
+                0 16px 40px -4px rgb(var(--hxh-shade) / calc(.6 * var(--hxh-shade-k))) !important;
+}
+/* their inner layers paint YouTube's solid #282828: clear them so the glass shows. Section lines become hairlines */
+ytd-popup-container :is(yt-contextual-sheet-layout, ytd-simple-menu-header-renderer) { background-color: transparent !important; }
+ytd-popup-container ytd-simple-menu-header-renderer { box-shadow: 0 1px 0 rgb(var(--hxh-ink) / .09); }
+ytd-popup-container yt-multi-page-menu-section-renderer { border-color: rgb(var(--hxh-ink) / .09) !important; }
+
+/* rows: a glass well on the row's ::before, inset from the panel edge, instant in, fades out.
+   YouTube's own hover fill (on the row, its paper-item or its container) is cleared so only one shows */
+ytd-popup-container :is(yt-list-item-view-model, ytd-menu-service-item-renderer, ytd-menu-navigation-item-renderer, ytd-compact-link-renderer, ytd-notification-renderer) {
+    position: relative;
+    isolation: isolate;
+}
+ytd-popup-container :is(yt-list-item-view-model, ytd-menu-service-item-renderer, ytd-menu-navigation-item-renderer, ytd-compact-link-renderer, ytd-notification-renderer)::before {
+    content: "";
+    position: absolute;
+    inset: 0 8px;
+    z-index: -1;
+    border-radius: 10px;
+    background: rgb(var(--hxh-ink) / .12);
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .1);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .15s ease;
+}
+ytd-popup-container :is(yt-list-item-view-model, ytd-menu-service-item-renderer, ytd-menu-navigation-item-renderer, ytd-compact-link-renderer, ytd-notification-renderer):hover::before { opacity: 1; transition-duration: 0s; }
+ytd-popup-container :is(yt-list-item-view-model, ytd-menu-service-item-renderer, ytd-menu-navigation-item-renderer, ytd-compact-link-renderer, ytd-notification-renderer):hover,
+ytd-popup-container :is(yt-list-item-view-model, ytd-menu-service-item-renderer, ytd-menu-navigation-item-renderer, ytd-compact-link-renderer):hover :is(tp-yt-paper-item, .ytListItemViewModelContainer) { background-color: transparent !important; }
+/* the unread-notification marker takes the accent (static, like the sidebar's new-videos dot) */
+ytd-popup-container ytd-notification-renderer #new { background-color: var(--hxh-accent) !important; }
+/* keyboard focus (arrow keys in menus): accent ring inside the row */
+ytd-popup-container :is(tp-yt-paper-item, button, a):focus-visible { outline: 2px solid var(--hxh-accent) !important; outline-offset: -2px; border-radius: 10px; }
+
+/* tooltips (tp-yt-paper-tooltip, YouTube's grey #616161 box): a small card with one hairline. Tiny and short-lived,
+   so no blur; YouTube's fade-in stays */
+tp-yt-paper-tooltip #tooltip {
+    background-color: rgb(var(--hxh-card)) !important;
+    border-radius: 8px !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .14), 0 6px 16px rgb(var(--hxh-shade) / calc(.45 * var(--hxh-shade-k)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ytd-popup-container :is(yt-list-item-view-model, ytd-menu-service-item-renderer, ytd-menu-navigation-item-renderer, ytd-compact-link-renderer, ytd-notification-renderer)::before,
+    ytd-guide-entry-renderer a#endpoint::before,
+    ytd-guide-entry-renderer tp-yt-paper-item,
+    ytd-tabbed-page-header yt-tab-shape,
+    ytd-tabbed-page-header yt-tab-shape::before,
+    ytd-tabbed-page-header .tabGroupShapeSlider,
+    ytd-tabbed-page-header yt-flexible-actions-view-model button,
+    ytd-mini-guide-entry-renderer::before,
+    :is(yt-chip-cloud-chip-renderer, chip-view-model) .ytChipShapeChip,
+    ytd-browse[page-subtype="channels"] ytd-rich-item-renderer yt-thumbnail-view-model,
+    ytd-rich-item-renderer .ytLockupViewModelHost > yt-touch-feedback-shape > .ytSpecTouchFeedbackShapeHoverEffect { transition: none !important; }
+}
+
+/* ==== 5. watch page ==== (watch.json; the right column from the built-in browser) */
+/* player: YouTube rounds #player-container-inner (12px, flexy[rounded-player]); it gets a hairline and a deep soft shadow
+   so the video floats on the base. YouTube's ambient glow (cinematics) still shows around it */
+ytd-watch-flexy[rounded-player] #player-container-inner {
+    /* lighter drop shadow (.7 → .35): a dark one sat on top of the ambient glow below the player and ate it */
+    box-shadow: 0 0 0 1px rgb(var(--hxh-ink) / .08), 0 24px 60px -12px rgb(var(--hxh-shade) / calc(.35 * var(--hxh-shade-k)));
+}
+/* the ambient glow is a blurred copy of the video on a canvas larger than the player, with hard edges that YouTube's
+   #0f0f0f hides; on our lighter base they showed as a dark box, so the canvas fades out towards its edges.
+   The mask stays solid to 75% (the player covers the middle, so an earlier fade only dimmed the visible glow) */
+ytd-watch-flexy #cinematics canvas {
+    mask-image: radial-gradient(closest-side, #000 75%, transparent 100%);
+    filter: saturate(var(--hxh-ambient)) brightness(calc(.7 + .3 * var(--hxh-ambient)));
+    opacity: min(1, var(--hxh-ambient));
+}
+/* progress bar: one calm accent line instead of the red-to-pink gradient; track and buffer become hairline glass */
+#movie_player .ytp-progress-list { background-color: rgb(255 255 255 / .18) !important; border-radius: 999px; overflow: hidden; }
+#movie_player .ytp-load-progress { background-color: rgb(255 255 255 / .3) !important; }
+#movie_player .ytp-hover-progress-light { background-color: rgb(255 255 255 / .42) !important; }
+#movie_player .ytp-play-progress { background: var(--hxh-accent) !important; }
+#movie_player .ytp-scrubber-button { background: var(--hxh-accent) !important; box-shadow: 0 0 0 3px rgb(0 0 0 / .25), 0 2px 8px rgb(0 0 0 / .5); }
+/* control buttons: YouTube's dark round pills (rgba 0 0 0 .3) become frosted glass over the picture */
+/* YouTube's pills are black at .3 over the video, so a red frame shows through red: a darker neutral glass that desaturates what's behind it */
+#movie_player .ytp-chrome-controls :is(.ytp-play-button, .ytp-volume-area, .ytp-time-wrapper, .ytp-right-controls) {
+    background-color: rgb(18 18 20 / .62) !important;
+    backdrop-filter: blur(16px) saturate(.3);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1);
+}
+/* keyboard focus: YouTube's blue square (inset box-shadow) becomes the accent ring, round like the pills */
+#movie_player .ytp-button:focus-visible,
+.ytp-probably-keyboard-focus #movie_player .ytp-button:focus,
+#movie_player.ytp-probably-keyboard-focus .ytp-button:focus {
+    box-shadow: none !important;
+    outline: 2px solid var(--hxh-accent) !important;
+    outline-offset: -2px;
+    border-radius: 999px;
+}
+/* settings, share and right-click menus (.ytp-popup, YouTube's 60% black): the same glass as every other menu */
+#movie_player .ytp-popup {
+    background-color: rgb(var(--hxh-card) / var(--hxh-menu-glass)) !important;
+    background-image: linear-gradient(180deg, rgb(var(--hxh-sheen) / calc(.06 * var(--hxh-sheen-k))), transparent 48px) !important;
+    backdrop-filter: var(--hxh-blur) !important;
+    border-radius: 16px !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .14), 0 16px 40px -4px rgb(var(--hxh-shade) / calc(.6 * var(--hxh-shade-k))) !important;
+    text-shadow: none !important;
+}
+/* rows are table rows (no radius, and YouTube also tints rows that are switched on, which read as stuck hover):
+   the row stays clear, its cells carry the hover, rounded at the two ends = one glass well */
+#movie_player .ytp-popup .ytp-menuitem,
+#movie_player .ytp-popup .ytp-menuitem[aria-checked="true"] { background-color: transparent !important; }
+#movie_player .ytp-popup .ytp-menuitem:is(:hover, :focus-visible) > div { background-color: rgb(var(--hxh-ink) / .1) !important; }
+#movie_player .ytp-popup .ytp-menuitem > div:first-child { border-radius: 10px 0 0 10px; }
+#movie_player .ytp-popup .ytp-menuitem > div:last-child { border-radius: 0 10px 10px 0; }
+#movie_player .ytp-popup .ytp-menuitem:focus-visible { outline: none !important; }
+
+/* title: a hero line (Apple TV detail page): larger, bolder, tighter */
+ytd-watch-metadata #title h1 {
+    font-size: 24px !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    letter-spacing: -.018em;
+}
+ytd-watch-metadata #avatar { box-shadow: 0 0 0 1px rgb(var(--hxh-ink) / .14); }
+
+/* buttons under the player (subscribe, like/dislike, share, ⋮ ...): glass pills like the channel header.
+   Like + dislike are one segmented pill, so the hairline goes round the pair, not each half */
+ytd-watch-metadata button.ytSpecButtonShapeNextTonal {
+    background-color: rgb(var(--hxh-ink) / .1) !important;
+    box-shadow: inset 0 0 0 1px var(--hxh-glass-border), inset 0 1px 0 rgb(var(--hxh-sheen) / calc(.08 * var(--hxh-sheen-k)));
+    transition: background-color .15s ease;
+}
+ytd-watch-metadata segmented-like-dislike-button-view-model button.ytSpecButtonShapeNextTonal { box-shadow: none; }
+ytd-watch-metadata segmented-like-dislike-button-view-model {
+    border-radius: 20px;
+    box-shadow: inset 0 0 0 1px var(--hxh-glass-border), inset 0 1px 0 rgb(var(--hxh-sheen) / calc(.08 * var(--hxh-sheen-k)));
+}
+ytd-watch-metadata button.ytSpecButtonShapeNextTonal:hover { background-color: rgb(var(--hxh-ink) / .18) !important; transition-duration: 0s; }
+ytd-watch-metadata button.ytSpecButtonShapeNextFilled {
+    background-color: var(--hxh-accent) !important;
+    color: var(--hxh-accent-ink) !important;
+    box-shadow: 0 4px 14px rgb(var(--hxh-shade) / calc(.35 * var(--hxh-shade-k)));
+}
+ytd-watch-metadata :is(button, a, tp-yt-paper-button):focus-visible { outline: 2px solid var(--hxh-accent) !important; outline-offset: 2px; }
+
+/* description: YouTube's grey box becomes a soft glass card (16px, hairline, top sheen); its hover fill (yt-interaction) follows the corner */
+ytd-watch-metadata #description {
+    background-color: rgb(var(--hxh-ink) / .06) !important;
+    background-image: linear-gradient(180deg, rgb(var(--hxh-sheen) / calc(.03 * var(--hxh-sheen-k))), transparent 40px);
+    border-radius: 16px !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .08);
+}
+ytd-watch-metadata #description-interaction,
+ytd-watch-metadata #description-interaction > div { border-radius: 16px !important; }
+ytd-watch-metadata #description #description-inner { margin: 14px 16px !important; }
+/* the card beside it (chat replay, products...: yt-video-metadata-carousel-view-model) matches */
+ytd-watch-metadata yt-video-metadata-carousel-view-model {
+    background-color: rgb(var(--hxh-ink) / .06) !important;
+    border-radius: 16px !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .08);
+}
+ytd-watch-metadata ytd-watch-info-text { color: rgb(var(--hxh-ink) / .88); font-weight: 600; }
+ytd-watch-metadata ytd-text-inline-expander :is(#expand, #collapse) { font-weight: 600 !important; color: rgb(var(--hxh-ink) / .96) !important; }
+
+/* right column: Apple TV tiles again. No grey hover card; the thumbnail grows and casts a soft shadow, the title brightens */
+#secondary yt-lockup-view-model .ytLockupViewModelHost > yt-touch-feedback-shape > .ytSpecTouchFeedbackShapeHoverEffect { opacity: 0 !important; }
+#secondary yt-lockup-view-model yt-thumbnail-view-model {
+    border-radius: 10px !important;
+    transition: transform .35s cubic-bezier(.3, .7, .2, 1), box-shadow .35s ease;
+}
+#secondary yt-lockup-view-model:hover yt-thumbnail-view-model {
+    transform: scale(1.04);
+    box-shadow: 0 12px 28px -8px rgb(var(--hxh-shade) / calc(.75 * var(--hxh-shade-k)));
+}
+/* ⋮ button: YouTube pads it 0 16px inside a 40px box, which Firefox lays out off-centre; a plain centred 40px circle instead */
+#secondary yt-lockup-view-model .ytLockupMetadataViewModelMenuButton button {
+    width: 40px !important; height: 40px !important; min-width: 0 !important;
+    padding: 0 !important;
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    border-radius: 50% !important;
+}
+#secondary yt-lockup-view-model .ytLockupMetadataViewModelMenuButton button > * { margin: 0 !important; }
+#secondary yt-lockup-view-model .ytLockupMetadataViewModelHeadingReset { transition: color .2s ease; }
+#secondary yt-lockup-view-model:hover .ytLockupMetadataViewModelHeadingReset { color: rgb(var(--hxh-ink)) !important; }
+#secondary yt-lockup-view-model a.ytLockupViewModelContentImage:focus-visible { outline: none; }
+#secondary yt-lockup-view-model a.ytLockupViewModelContentImage:focus-visible yt-thumbnail-view-model { outline: 2px solid var(--hxh-accent); outline-offset: 2px; }
+
+/* comments: a bolder count, hairline-ringed avatars, and each thread gets the glass well on hover (instant in, fades out) */
+ytd-comments-header-renderer #count { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+/* type: name bolder, time and counts quieter, the comment itself a touch roomier */
+ytd-comment-view-model #author-text { font-size: 13px !important; font-weight: 600 !important; color: rgb(var(--hxh-ink) / .92) !important; }
+ytd-comment-view-model #published-time-text,
+ytd-comment-view-model #published-time-text a { color: rgb(var(--hxh-ink) / .45) !important; }
+ytd-comment-view-model #content-text { line-height: 21px !important; color: rgb(var(--hxh-ink) / .9) !important; }
+ytd-comment-engagement-bar #vote-count-middle { color: rgb(var(--hxh-ink) / .55) !important; }
+/* "add a comment": YouTube's underline becomes a glass pill (the editor that opens on click keeps YouTube's look) */
+/* same 36px avatar and 16px gap as every comment below, so the box lines up with the comments' text column */
+ytd-comment-simplebox-renderer #author-thumbnail,
+ytd-comment-simplebox-renderer #author-thumbnail img { width: 36px !important; height: 36px !important; }
+ytd-comment-simplebox-renderer #author-thumbnail { margin: 0 16px 0 0 !important; flex: none; }
+ytd-comment-simplebox-renderer #placeholder-area {
+    box-sizing: border-box;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px !important;
+    border: 0 !important;
+    border-radius: 999px;
+    background: rgb(var(--hxh-ink) / .05);
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .09);
+    transition: background-color .15s ease;
+}
+ytd-comment-simplebox-renderer #placeholder-area:hover { background: rgb(var(--hxh-ink) / .09); transition-duration: 0s; }
+/* "N replies": a glass pill instead of bare text */
+ytd-comment-replies-renderer :is(#more-replies, #less-replies, #more-replies-sub-thread, #less-replies-sub-thread) button {
+    background-color: rgb(var(--hxh-ink) / .06) !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .09);
+    height: 34px !important;
+    font-size: 13px !important;
+}
+ytd-comment-replies-renderer :is(#more-replies, #less-replies, #more-replies-sub-thread, #less-replies-sub-thread) button:hover { background-color: rgb(var(--hxh-ink) / .12) !important; }
+ytd-comment-view-model #author-thumbnail img,
+ytd-comment-simplebox-renderer #author-thumbnail img { box-shadow: 0 0 0 1px rgb(var(--hxh-ink) / .14); }
+/* comment ⋮ (signed in only): YouTube hangs it at top -12px, right 0, half outside the hover well; sit it 12px in from the well's corner, icon centred in its circle */
+ytd-comment-view-model #action-menu { top: -4px !important; right: -8px !important; }
+ytd-comment-view-model #action-menu yt-icon-button button {
+    display: flex !important; align-items: center !important; justify-content: center !important;
+    padding: 0 !important;
+}
+ytd-comment-thread-renderer { position: relative; isolation: isolate; }
+ytd-comment-thread-renderer::before {
+    content: "";
+    position: absolute;
+    inset: -8px -12px;
+    z-index: -1;
+    border-radius: 16px;
+    background: rgb(var(--hxh-ink) / .045);
+    box-shadow: inset 0 0 0 1px rgb(var(--hxh-ink) / .06);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease;
+}
+ytd-comment-thread-renderer:hover::before { opacity: 1; transition-duration: 0s; }
+ytd-comment-engagement-bar button:focus-visible { outline: 2px solid var(--hxh-accent) !important; outline-offset: 0; }
+
+/* entrance: the title block rises, the first 10 recommendations follow 40ms apart (only on a fresh page, see channels) */
+ytd-watch-metadata #above-the-fold { animation: hxh-rise .5s cubic-bezier(.2, .7, .2, 1) .05s backwards; }
+#secondary #related ytd-item-section-renderer #contents > yt-lockup-view-model:nth-child(-n + 10) {
+    animation: hxh-rise .5s cubic-bezier(.2, .7, .2, 1) calc(.12s + var(--hxh-i, 0) * 40ms) backwards;
+}
+#secondary #related ytd-item-section-renderer #contents > yt-lockup-view-model:nth-child(2) { --hxh-i: 1; }
+#secondary #related ytd-item-section-renderer #contents > yt-lockup-view-model:nth-child(3) { --hxh-i: 2; }
+#secondary #related ytd-item-section-renderer #contents > yt-lockup-view-model:nth-child(4) { --hxh-i: 3; }
+#secondary #related ytd-item-section-renderer #contents > yt-lockup-view-model:nth-child(5) { --hxh-i: 4; }
+#secondary #related ytd-item-section-renderer #contents > yt-lockup-view-model:nth-child(6) { --hxh-i: 5; }
+#secondary #related ytd-item-section-renderer #contents > yt-lockup-view-model:nth-child(7) { --hxh-i: 6; }
+#secondary #related ytd-item-section-renderer #contents > yt-lockup-view-model:nth-child(8) { --hxh-i: 7; }
+#secondary #related ytd-item-section-renderer #contents > yt-lockup-view-model:nth-child(9) { --hxh-i: 8; }
+#secondary #related ytd-item-section-renderer #contents > yt-lockup-view-model:nth-child(10) { --hxh-i: 9; }
+
+@media (prefers-reduced-motion: reduce) {
+    ytd-watch-metadata #above-the-fold,
+    #secondary #related ytd-item-section-renderer #contents > yt-lockup-view-model { animation: none !important; }
+    ytd-watch-metadata button.ytSpecButtonShapeNextTonal,
+    #secondary yt-lockup-view-model yt-thumbnail-view-model,
+    #secondary yt-lockup-view-model .ytLockupMetadataViewModelHeadingReset,
+    ytd-comment-thread-renderer::before,
+    ytd-comment-simplebox-renderer #placeholder-area { transition: none !important; }
+}
+
+}
