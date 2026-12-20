@@ -75,7 +75,28 @@ Design reference (READ-ONLY, never edit): `C:\Users\zhike\AlexisModernTheme\hxh.
      mask (solid to 35%) dimmed the visible rim. Mask solid to 60%; new --hxh-ambient (1.4) = saturate + brightness, <1 fades.
    v0.2.5: still weak → mask solid to 75%, brightness .7+.3×k, --hxh-ambient 1.7, player drop shadow .7 → .35 (it covered the glow below).
    - Not checked: signed-in parts (subscribed state, liked state), theater/fullscreen, live chat, Zen.
-6. light mode
+6. light mode (v0.3.0, awaiting verdict): YouTube light = no [dark] attr on <html> (built-in browser colorScheme light).
+   Accent now goes through internal --hxh-a/--hxh-a-ink (22+3 uses); light sets them to the -light settings.
+   Dark tokens on :root AND html:not([dark]) #movie_player (player stays dark, keeps dark accent + dark popups).
+   Light tokens on html:not([dark]): ink 0 0 0, shade-k .45, base #ecedf0, card/raised #fff, border black .09.
+   All 13 html[dark] gates → html:root (same specificity). Banner header text-shadow now × shade-k.
+   Checked in built-in browser: home card, chips, hover tile (white + shadow), ⋮ menu, watch, channel banner fade.
+   Tab slider looked offset only because the test CSS loaded after YouTube measured the tabs; fine after a tab switch.
+   v0.3.1 (owner liked light): control pills see-through glass (18 18 20/.34, blur 20 saturate .25 brightness .8; no
+     backdrop root above them). Light mode: progress fill + scrubber = --hxh-accent-light on a brighter white track (.45/.6/.75). Owner: dark bar "alright but confusing", kept for now.
+   v0.3.2: top bar mismatched on non-Home pages: #frosted-glass shows only on Home (class with-chipbar); elsewhere it is
+     class none and ytd-masthead #background paints YouTube #fff/#0f0f0f → it gets the same base glass + blur.
+   v0.3.3 search capsule: pill painted on .ytSearchboxComponentInputContainer (box + button transparent, no seam).
+     YouTube shows .ytSearchboxComponentInnerSearchIcon only when focused and drops the box margin 32→0 (jump) → icon hidden,
+     margin 0 always, our magnifier = InputBox::before (SVG mask). "/" keycap = InputBox::after via :has(input:placeholder-shown),
+     unfocused only. Button 44px, ::before 32px circle (right 4px), icon margin-left 4px = centred; focused → accent fill.
+     Focus = host class ytSearchboxComponentHostIsFocused: brighter, scale(1.012), halo on container ::after (opacity).
+     Never put ::before/::after inside :is() (voids the whole selector list).
+   v0.3.4: light-mode tooltip was blank: tp-yt-paper-tooltip #tooltip text is always white (YouTube), card went white →
+     color ink .92, frosted card/.82 + blur 16, padding 6 12, 500 weight, radius 10, hairline + top sheen. Fade-in (opacity .9) kept.
+   v0.3.5: user disliked the "/" keycap and the accent halo (focused capsule didn't match the suggestions' tone) → keycap removed;
+     focus layer (container ::after, z -1, container isolation) now uses the suggestions' exact glass (card/menu-glass, blur, .14
+     hairline, top sheen, soft shadow); the container's own grey fill + hairline go transparent/none while focused. Checked light + dark.
 7. Zen Internet compatibility: test hxh solid (Zen Internet off for YouTube) and hxh see-through (Zen Internet on, only its transparency features)
 
 ## Discord pass (v0.0.3, 2026-12-20, awaiting verdict)
