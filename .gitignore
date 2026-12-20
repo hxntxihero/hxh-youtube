@@ -1,0 +1,3 @@
+# probes and their dumps stay local
+*-probe.js
+*.json
